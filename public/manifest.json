@@ -1,0 +1,36 @@
+{
+  "name": "BLOODLINE",
+  "short_name": "BLOODLINE",
+  "description": "A premium social platform for your circle",
+  "start_url": "/",
+  "id": "https://mybloodline.app/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#080808",
+  "theme_color": "#080808",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Messages",
+      "url": "/?page=messaging",
+      "icons": [{ "src": "/favicon.svg", "sizes": "any" }]
+    },
+    {
+      "name": "Posts",
+      "url": "/?page=posts",
+      "icons": [{ "src": "/favicon.svg", "sizes": "any" }]
+    },
+    {
+      "name": "AI Assistant",
+      "url": "/?page=assistant",
+      "icons": [{ "src": "/favicon.svg", "sizes": "any" }]
+    }
+  ]
+}
