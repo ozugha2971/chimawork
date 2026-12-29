@@ -49,7 +49,7 @@ function AppContent() {
           {page === "dashboard" && <Dashboard onNavigate={setPage} />}
           {page === "messaging" && <Messaging />}
           {page === "posts" && <Posts />}
-          {page === "users" && <Users />}
+          {page === "users" && <Users onNavigate={(target) => setPage(target)} />}
           {page === "groups" && <Groups />}
           {page === "admin" && <Admin />}
           {page === "assistant" && <Assistant />}

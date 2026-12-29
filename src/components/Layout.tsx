@@ -10,6 +10,7 @@ import { useTheme } from '../lib/theme';
 import { supabase } from '../lib/supabase';
 import Avatar from './Avatar';
 import ProfileEditModal from './ProfileEditModal';
+import NotificationsMenu from './NotificationsMenu';
 
 export type PageId =
   | 'dashboard' | 'messaging' | 'posts' | 'camera' | 'users'
@@ -170,7 +171,10 @@ export default function Layout({
         </>
       )}
 
-      <div className="flex-1 lg:ml-64 min-w-0">
+      <div className="flex-1 lg:ml-64 min-w-0 relative">
+        <div className="hidden lg:block fixed top-4 right-8 z-40">
+          <NotificationsMenu />
+        </div>
         <header className="lg:hidden sticky top-0 z-20 bg-ink-800/80 backdrop-blur-md border-b border-gold-500/10 px-4 py-3 flex items-center justify-between">
           <button onClick={() => setMobileOpen(true)} className="p-2 rounded-lg hover:bg-ink-700">
             <Menu className="w-5 h-5 text-gold-400" />
@@ -179,9 +183,12 @@ export default function Layout({
             <Droplet className="w-5 h-5 text-gold-400" fill="currentColor" />
             <span className="font-serif font-bold text-gold-300 tracking-wide embossed-text">BLOODLINE</span>
           </div>
-          <button onClick={() => setShowProfileEdit(true)} className="p-1.5 rounded-lg hover:bg-ink-700">
-            <UserCog className="w-5 h-5 text-gold-400" />
-          </button>
+          <div className="flex items-center gap-1">
+            <NotificationsMenu />
+            <button onClick={() => setShowProfileEdit(true)} className="p-1.5 rounded-lg hover:bg-ink-700">
+              <UserCog className="w-5 h-5 text-gold-400" />
+            </button>
+          </div>
         </header>
 
         <main className="p-4 lg:p-8 max-w-7xl mx-auto animate-fade-in">{children}</main>
