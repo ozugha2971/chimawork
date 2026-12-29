@@ -122,7 +122,10 @@ export default function Messaging() {
       .eq('conversation_id', activeId)
       .order('created_at', { ascending: true })
       .limit(100)
-      .then(({ data }) => setMessages((data ?? []) as Message[]));
+      .then(({ data }) => setMessages((data ?? []).map((row) => ({
+        ...row,
+        sender: Array.isArray(row.sender) ? row.sender[0] ?? null : row.sender,
+      })) as Message[]));
 
     const channel = supabase
       .channel(`messages-${activeId}`)

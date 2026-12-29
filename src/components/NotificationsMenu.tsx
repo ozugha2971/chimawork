@@ -29,7 +29,10 @@ export default function NotificationsMenu() {
       .eq('user_id', profile.id)
       .order('created_at', { ascending: false })
       .limit(25);
-    setNotifications((data ?? []) as NotificationRow[]);
+    setNotifications((data ?? []).map((row) => ({
+      ...row,
+      actor: Array.isArray(row.actor) ? row.actor[0] ?? null : row.actor,
+    })) as NotificationRow[]);
   };
 
   useEffect(() => {
