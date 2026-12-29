@@ -46,7 +46,7 @@ function AppContent() {
     <ThemeProvider>
       <PresenceProvider>
         <Layout current={page} onNavigate={setPage}>
-          {page === "dashboard" && <Dashboard onNavigate={setPage} />}
+          {page === "dashboard" && <Dashboard />}
           {page === "messaging" && <Messaging />}
           {page === "posts" && <Posts />}
           {page === "users" && <Users onNavigate={(target) => setPage(target)} />}
