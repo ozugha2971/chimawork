@@ -1,17 +1,21 @@
 import { useEffect, useState } from 'react';
 import {
   Bell,
+  BarChart3,
   Camera,
   ChevronRight,
   CircleHelp,
-  Download,
+  Coins,
   FileText,
   Info,
   LogOut,
-  Palette,
+  Headphones,
   Save,
   Settings2,
   ShieldCheck,
+  Sparkles,
+  Trophy,
+  Wand2,
   UserCircle,
   X,
 } from 'lucide-react';
@@ -19,10 +23,11 @@ import { useAuth } from '../lib/auth';
 import { supabase } from '../lib/supabase';
 import { useTheme } from '../lib/theme';
 import ProfileEditModal from '../components/ProfileEditModal';
+import type { PageId } from '../components/Layout';
 
 type PreferenceKey = 'push_enabled' | 'message_notifications' | 'call_notifications' | 'event_notifications';
 type Preferences = Record<PreferenceKey, boolean>;
-type Modal = 'help' | 'about' | 'content' | null;
+type Modal = 'help' | 'about' | null;
 
 const defaultPreferences: Preferences = {
   push_enabled: true,
@@ -82,7 +87,17 @@ function SettingRow({
   );
 }
 
-export default function Settings() {
+const TOOL_LINKS: { label: string; description: string; icon: typeof BarChart3; page: PageId }[] = [
+  { label: 'Professional dashboard', description: 'See your insights, views, and follower growth', icon: BarChart3, page: 'dashboard' },
+  { label: 'Leaderboard', description: 'See who is making an impact in BLOODLINE', icon: Trophy, page: 'leaderboard' },
+  { label: 'Creator Economy', description: 'Manage tips, badges, and creator tools', icon: Coins, page: 'creator' },
+  { label: 'Integrations', description: 'Connect your favorite platforms', icon: Headphones, page: 'integrations' },
+  { label: 'Analytics', description: 'Explore your community activity', icon: BarChart3, page: 'analytics' },
+  { label: 'AI Studio', description: 'Create with smart captions and avatars', icon: Wand2, page: 'aistudio' },
+  { label: 'AI Assistant', description: 'Get help, ideas, and answers', icon: Sparkles, page: 'assistant' },
+];
+
+export default function Settings({ onNavigate }: { onNavigate: (page: PageId) => void }) {
   const { profile, signOut } = useAuth();
   const { theme, setTheme } = useTheme();
   const [preferences, setPreferences] = useState<Preferences>(defaultPreferences);
@@ -185,17 +200,6 @@ export default function Settings() {
           onClick={() => setShowAccount((open) => !open)}
           trailing={<ChevronRight className={`h-4 w-4 shrink-0 text-ink-500 transition-transform ${showAccount ? 'rotate-90' : ''}`} />}
         />
-        {showAccount && (
-          <div className="border-b border-gold-500/10 bg-ink-900/40 px-4 py-4">
-            <div className="flex items-center gap-3 rounded-xl border border-gold-500/10 bg-ink-800/60 p-3">
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-gold-200">Update your profile</p>
-                <p className="mt-1 text-xs text-ink-400">Change your name, username, bio, or avatar.</p>
-              </div>
-              <button type="button" onClick={() => setShowAccount(false)} className="btn-gold px-3 py-2 text-xs">Edit</button>
-            </div>
-          </div>
-        )}
         <SettingRow
           icon={FileText}
           label="Content preferences"
@@ -221,6 +225,21 @@ export default function Settings() {
             </div>
           </div>
         )}
+      </section>
+
+      <section className="card overflow-hidden">
+        <div className="border-b border-gold-500/10 px-4 py-3">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-gold-500/60">Your tools</p>
+        </div>
+        {TOOL_LINKS.map((tool) => (
+          <SettingRow
+            key={tool.page}
+            icon={tool.icon}
+            label={tool.label}
+            description={tool.description}
+            onClick={() => onNavigate(tool.page)}
+          />
+        ))}
       </section>
 
       <section className="card overflow-hidden">

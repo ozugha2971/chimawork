@@ -1,8 +1,8 @@
 import { type ReactNode, useState } from 'react';
 import {
-  Droplet, LayoutDashboard, MessageSquare, Newspaper, Users, UsersRound,
-  Shield, Sparkles, LogOut, Menu, X, UserCog, Camera, CalendarDays,
-  Trophy, BarChart3, Radio, Coins, Headphones, Wand2, Ghost, Settings2,
+  Droplet, MessageSquare, Newspaper, Users, UsersRound,
+  Shield, LogOut, Menu, X, UserCog, Camera, CalendarDays,
+  Radio, Ghost, Settings2,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { usePresence } from '../lib/usePresence';
@@ -17,11 +17,10 @@ export type PageId =
   | 'groups' | 'events' | 'leaderboard' | 'analytics' | 'assistant' | 'settings'
   | 'voicerooms' | 'creator' | 'integrations' | 'aistudio' | 'admin';
 
-const NAV_SECTIONS: { label: string; items: { id: PageId; label: string; icon: typeof LayoutDashboard }[] }[] = [
+const NAV_SECTIONS: { label: string; items: { id: PageId; label: string; icon: typeof Settings2 }[] }[] = [
   {
     label: 'Main',
     items: [
-      { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
       { id: 'messaging', label: 'Messaging', icon: MessageSquare },
       { id: 'voicerooms', label: 'Voice Rooms', icon: Radio },
       { id: 'posts', label: 'Posts', icon: Newspaper },
@@ -34,17 +33,6 @@ const NAV_SECTIONS: { label: string; items: { id: PageId; label: string; icon: t
       { id: 'users', label: 'Members', icon: Users },
       { id: 'groups', label: 'Groups', icon: UsersRound },
       { id: 'events', label: 'Events', icon: CalendarDays },
-    ],
-  },
-  {
-    label: 'Engage',
-    items: [
-      { id: 'leaderboard', label: 'Leaderboard', icon: Trophy },
-      { id: 'creator', label: 'Creator Economy', icon: Coins },
-      { id: 'integrations', label: 'Integrations', icon: Headphones },
-      { id: 'analytics', label: 'Analytics', icon: BarChart3 },
-      { id: 'aistudio', label: 'AI Studio', icon: Wand2 },
-      { id: 'assistant', label: 'AI Assistant', icon: Sparkles },
     ],
   },
   {

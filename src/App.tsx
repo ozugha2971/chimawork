@@ -62,7 +62,7 @@ function AppContent() {
           {page === "creator" && <CreatorEconomy />}
           {page === "integrations" && <Integrations />}
           {page === "aistudio" && <AIStudio />}
-          {page === "settings" && <Settings />}
+          {page === "settings" && <Settings onNavigate={setPage} />}
         </Layout>
       </PresenceProvider>
     </ThemeProvider>
