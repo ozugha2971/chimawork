@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from 'react';
 import {
-  Droplet, MessageSquare, Newspaper, Users, UsersRound,
+  Droplet, MessageSquare, PlayCircle, Users, UsersRound,
   Shield, LogOut, Menu, X, UserCog, Camera, CalendarDays,
   Radio, Ghost, Settings2,
 } from 'lucide-react';
@@ -23,7 +23,7 @@ const NAV_SECTIONS: { label: string; items: { id: PageId; label: string; icon: t
     items: [
       { id: 'messaging', label: 'Messaging', icon: MessageSquare },
       { id: 'voicerooms', label: 'Voice Rooms', icon: Radio },
-      { id: 'posts', label: 'Posts', icon: Newspaper },
+      { id: 'posts', label: 'Story', icon: PlayCircle },
       { id: 'camera', label: 'Camera', icon: Camera },
     ],
   },

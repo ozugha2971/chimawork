@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { Aperture, Camera as CameraIcon, Loader2, Send, Upload, Video as VideoIcon, X } from 'lucide-react';
+import { Aperture, Camera as CameraIcon, Globe, Loader2, Send, Upload, Users, Video as VideoIcon, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 
 const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+
+type Visibility = 'friends' | 'public';
 
 export default function Camera() {
   const { profile } = useAuth();
@@ -15,6 +17,7 @@ export default function Camera() {
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoPreview, setVideoPreview] = useState<string | null>(null);
   const [caption, setCaption] = useState('');
+  const [audience, setAudience] = useState<Visibility>('friends');
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState('');
 
@@ -107,6 +110,7 @@ export default function Camera() {
         content: caption.trim(),
         image_url: uploadedPath,
         media_type: mediaType,
+        visibility: audience,
       });
       if (postError) {
         await supabase.storage.from('posts').remove([uploadedPath]);
@@ -131,7 +135,7 @@ export default function Camera() {
         <CameraIcon className="h-7 w-7 text-gold-400" />
         <div>
           <h1 className="text-3xl font-serif font-bold text-gold-300 embossed-text">Create</h1>
-          <p className="mt-1 text-sm text-ink-400">Share a photo or video with your feed.</p>
+          <p className="mt-1 text-sm text-ink-400">Add a photo or video to your story.</p>
         </div>
       </div>
 
@@ -186,8 +190,30 @@ export default function Camera() {
               />
               <button type="button" onClick={share} disabled={posting} className="btn-gold flex items-center gap-2 disabled:opacity-50">
                 {posting ? <Loader2 className="h-4 w-4 animate-spin" /> : videoFile ? <VideoIcon className="h-4 w-4" /> : <Send className="h-4 w-4" />}
-                Share to Feed
+                Add to Story
               </button>
+              <p className="text-xs text-ink-400">Who can see this?</p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAudience('friends')}
+                  className={`flex flex-1 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm transition-colors ${
+                    audience === 'friends' ? 'border-gold-500 bg-gold-500/10 text-gold-300' : 'border-ink-600 text-ink-300 hover:border-ink-500'
+                  }`}
+                >
+                  <Users className="h-4 w-4" /> Friends only
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAudience('public')}
+                  className={`flex flex-1 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm transition-colors ${
+                    audience === 'public' ? 'border-gold-500 bg-gold-500/10 text-gold-300' : 'border-ink-600 text-ink-300 hover:border-ink-500'
+                  }`}
+                >
+                  <Globe className="h-4 w-4" /> Public
+                </button>
+              </div>
+              <p className="text-[11px] text-ink-500">Only friends can see it — or flip it to Public for everyone.</p>
             </div>
           </>
         )}
