@@ -20,12 +20,13 @@ import VoiceRooms from "./pages/VoiceRooms";
 import CreatorEconomy from "./pages/CreatorEconomy";
 import Integrations from "./pages/Integrations";
 import AIStudio from "./pages/AIStudio";
+import Settings from "./pages/Settings";
 import { Loader2 } from "lucide-react";
 
 function AppContent() {
   const { session, loading, passwordRecovery } = useAuth();
   const [gateOpen, setGateOpen] = useState(false);
-  const [page, setPage] = useState<PageId>("dashboard");
+  const [page, setPage] = useState<PageId>("posts");
 
   if (!gateOpen && !passwordRecovery) return <Gate onEnter={() => setGateOpen(true)} />;
 
@@ -48,7 +49,7 @@ function AppContent() {
         <Layout current={page} onNavigate={setPage}>
           {page === "dashboard" && <Dashboard />}
           {page === "messaging" && <Messaging />}
-          {page === "posts" && <Posts />}
+          {page === "posts" && <Posts onNavigate={setPage} />}
           {page === "users" && <Users onNavigate={(target) => setPage(target)} />}
           {page === "groups" && <Groups />}
           {page === "admin" && <Admin />}
@@ -61,6 +62,7 @@ function AppContent() {
           {page === "creator" && <CreatorEconomy />}
           {page === "integrations" && <Integrations />}
           {page === "aistudio" && <AIStudio />}
+          {page === "settings" && <Settings />}
         </Layout>
       </PresenceProvider>
     </ThemeProvider>

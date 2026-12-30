@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Newspaper, Heart, MessageSquare, Send, Loader2, Image as ImageIcon } from 'lucide-react';
+import { Home, Image as ImageIcon, Heart, Loader2, MessageSquare, Newspaper, PlusSquare, Search, Send, UserCircle } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { formatTime } from '../lib/utils';
 import Avatar from '../components/Avatar';
+import type { PageId } from '../components/Layout';
 
 type Post = {
   id: string;
@@ -16,7 +17,7 @@ type Post = {
   liked_by_me: boolean;
 };
 
-export default function Posts() {
+export default function Posts({ onNavigate }: { onNavigate: (page: PageId) => void }) {
   const { profile } = useAuth();
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
@@ -80,6 +81,19 @@ export default function Posts() {
       <div className="flex items-center gap-3">
         <Newspaper className="w-7 h-7 text-gold-400" />
         <h1 className="text-3xl font-serif font-bold text-gold-300 embossed-text">Posts</h1>
+      </div>
+
+      <div className="flex gap-4 overflow-x-auto pb-1">
+        {[{ name: 'Your story', id: profile?.id ?? 'you', avatarUrl: profile?.avatar_url || null, own: true }, { name: 'Discover', id: 'discover', avatarUrl: null }, { name: 'Creative', id: 'creative', avatarUrl: null }, { name: 'Live now', id: 'live', avatarUrl: null }, { name: 'Community', id: 'community', avatarUrl: null }].map((story) => (
+          <button key={story.id} type="button" onClick={() => story.own ? onNavigate('camera') : onNavigate('users')} className="w-16 shrink-0 text-center">
+            <span className={`mx-auto flex h-14 w-14 items-center justify-center rounded-full p-0.5 ${story.own ? 'border border-ink-500' : 'bg-gradient-to-br from-gold-300 via-gold-500 to-red-500'}`}>
+              <span className="flex h-full w-full items-center justify-center rounded-full bg-ink-800 p-0.5">
+                <Avatar name={story.name} id={story.id} size="md" avatarUrl={story.avatarUrl} />
+              </span>
+            </span>
+            <span className="mt-1 block truncate text-[11px] text-ink-300">{story.name}</span>
+          </button>
+        ))}
       </div>
 
       {/* Composer */}
@@ -164,6 +178,14 @@ export default function Posts() {
           ))}
         </div>
       )}
+
+      <nav className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-md items-center justify-around border-t border-gold-500/10 bg-ink-900/95 px-4 py-3 backdrop-blur lg:hidden">
+        <button type="button" onClick={() => onNavigate('posts')} className="text-gold-400"><Home className="h-5 w-5" /></button>
+        <button type="button" onClick={() => onNavigate('users')} className="text-ink-400 hover:text-gold-300"><Search className="h-5 w-5" /></button>
+        <button type="button" onClick={() => onNavigate('camera')} className="text-ink-400 hover:text-gold-300"><PlusSquare className="h-5 w-5" /></button>
+        <button type="button" onClick={() => onNavigate('messaging')} className="text-ink-400 hover:text-gold-300"><MessageSquare className="h-5 w-5" /></button>
+        <button type="button" onClick={() => onNavigate('settings')} className="text-ink-400 hover:text-gold-300"><UserCircle className="h-5 w-5" /></button>
+      </nav>
     </div>
   );
 }

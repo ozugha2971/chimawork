@@ -2,7 +2,7 @@ import { type ReactNode, useState } from 'react';
 import {
   Droplet, LayoutDashboard, MessageSquare, Newspaper, Users, UsersRound,
   Shield, Sparkles, LogOut, Menu, X, UserCog, Camera, CalendarDays,
-  Trophy, BarChart3, Radio, Coins, Headphones, Wand2, Ghost,
+  Trophy, BarChart3, Radio, Coins, Headphones, Wand2, Ghost, Settings2,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { usePresence } from '../lib/usePresence';
@@ -14,7 +14,7 @@ import NotificationsMenu from './NotificationsMenu';
 
 export type PageId =
   | 'dashboard' | 'messaging' | 'posts' | 'camera' | 'users'
-  | 'groups' | 'events' | 'leaderboard' | 'analytics' | 'assistant'
+  | 'groups' | 'events' | 'leaderboard' | 'analytics' | 'assistant' | 'settings'
   | 'voicerooms' | 'creator' | 'integrations' | 'aistudio' | 'admin';
 
 const NAV_SECTIONS: { label: string; items: { id: PageId; label: string; icon: typeof LayoutDashboard }[] }[] = [
@@ -45,6 +45,12 @@ const NAV_SECTIONS: { label: string; items: { id: PageId; label: string; icon: t
       { id: 'analytics', label: 'Analytics', icon: BarChart3 },
       { id: 'aistudio', label: 'AI Studio', icon: Wand2 },
       { id: 'assistant', label: 'AI Assistant', icon: Sparkles },
+    ],
+  },
+  {
+    label: 'App',
+    items: [
+      { id: 'settings', label: 'Settings', icon: Settings2 },
     ],
   },
 ];
@@ -144,6 +150,10 @@ export default function Layout({
             <p className="text-xs text-ink-300 truncate">{ghostMode ? 'Ghost mode active' : (profile?.username ? `@${profile.username}` : profile?.email)}</p>
           </div>
         </div>
+        <button onClick={() => onNavigate('settings')} className="nav-item w-full mt-1">
+          <Settings2 className="w-5 h-5" />
+          <span>Settings</span>
+        </button>
         <button onClick={() => setShowProfileEdit(true)} className="nav-item w-full mt-1">
           <UserCog className="w-5 h-5" />
           <span>Edit Profile</span>
