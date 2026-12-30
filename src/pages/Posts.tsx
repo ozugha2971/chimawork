@@ -15,6 +15,7 @@ type Post = {
   author: { full_name: string; avatar_url: string | null; username: string | null } | null;
   like_count: number;
   liked_by_me: boolean;
+  media_type: 'image' | 'video';
 };
 
 export default function Posts({ onNavigate }: { onNavigate: (page: PageId) => void }) {
@@ -30,20 +31,29 @@ export default function Posts({ onNavigate }: { onNavigate: (page: PageId) => vo
     const { data } = await supabase
       .from('posts')
       .select(`
-        id, content, image_url, created_at, author_id,
+        id, content, image_url, media_type, created_at, author_id,
         author:profiles!posts_author_id_fkey(full_name, avatar_url, username),
         like_count:post_likes(count),
-        liked_by_me:post_likes!inner(user_id)
+        liked_by_me:post_likes(user_id)
       `)
       .order('created_at', { ascending: false })
       .limit(50);
     if (data) {
-      const mapped = (data as any[]).map((p) => ({
-        ...p,
-        like_count: p.like_count?.[0]?.count ?? 0,
-        liked_by_me: (p.liked_by_me ?? []).some((l: any) => l.user_id === profile?.id),
+      const mapped = await Promise.all((data as any[]).map(async (p) => {
+        let mediaUrl = p.image_url as string | null;
+        if (mediaUrl && !mediaUrl.startsWith('http')) {
+          const { data: signed } = await supabase.storage.from('posts').createSignedUrl(mediaUrl, 3600);
+          mediaUrl = signed?.signedUrl ?? null;
+        }
+        return {
+          ...p,
+          image_url: mediaUrl,
+          media_type: p.media_type === 'video' ? 'video' : 'image',
+          like_count: p.like_count?.[0]?.count ?? 0,
+          liked_by_me: (p.liked_by_me ?? []).some((l: any) => l.user_id === profile?.id),
+        };
       }));
-      setPosts(mapped);
+      setPosts(mapped as Post[]);
     }
     setLoading(false);
   };
@@ -157,8 +167,11 @@ export default function Posts({ onNavigate }: { onNavigate: (page: PageId) => vo
                     <span className="text-xs text-ink-500">· {formatTime(post.created_at)}</span>
                   </div>
                   {post.content && <p className="text-ink-100 mt-1 whitespace-pre-wrap">{post.content}</p>}
-                  {post.image_url && (
-                    <img src={post.image_url} alt="" className="mt-3 rounded-xl max-h-96 w-full object-cover" />
+                  {post.image_url && post.media_type === 'video' && (
+                    <video src={post.image_url} controls playsInline className="mt-3 max-h-96 w-full rounded-xl bg-black object-contain" />
+                  )}
+                  {post.image_url && post.media_type !== 'video' && (
+                    <img src={post.image_url} alt="" className="mt-3 max-h-96 w-full rounded-xl object-cover" />
                   )}
                   <div className="flex items-center gap-4 mt-3">
                     <button

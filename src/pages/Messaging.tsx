@@ -53,6 +53,7 @@ export default function Messaging() {
   const [loadingUsers, setLoadingUsers] = useState(false);
   const [error, setError] = useState('');
   const [callTarget, setCallTarget] = useState<CallTarget | null>(null);
+  const [incomingCall, setIncomingCall] = useState<CallTarget | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
   const loadConnections = async () => {
@@ -109,6 +110,56 @@ export default function Messaging() {
 
   useEffect(() => {
     loadConversations();
+  }, [profile]);
+
+  useEffect(() => {
+    if (!profile) return;
+    let active = true;
+
+    const showIncomingCall = async (callerId: string, callType: string) => {
+      const { data: caller } = await supabase
+        .from('profiles')
+        .select('id, full_name, username, avatar_url')
+        .eq('id', callerId)
+        .maybeSingle();
+      if (!active || !caller) return;
+      setIncomingCall({
+        ...(caller as ContactProfile),
+        type: callType === 'video' ? 'video' : 'audio',
+      });
+    };
+
+    const loadPendingCall = async () => {
+      const { data } = await supabase
+        .from('call_signals')
+        .select('caller_id, call_type')
+        .eq('target_id', profile.id)
+        .eq('message_type', 'offer')
+        .gt('created_at', new Date(Date.now() - 90_000).toISOString())
+        .order('created_at', { ascending: false })
+        .limit(1);
+      const offer = data?.[0];
+      if (offer) await showIncomingCall(offer.caller_id, offer.call_type);
+    };
+
+    loadPendingCall();
+    const channel = supabase
+      .channel(`incoming-calls-${profile.id}`)
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'call_signals',
+        filter: `target_id=eq.${profile.id}`,
+      }, (payload) => {
+        const row = payload.new as { caller_id: string; message_type: string; call_type: string };
+        if (row.message_type === 'offer') void showIncomingCall(row.caller_id, row.call_type);
+      })
+      .subscribe();
+
+    return () => {
+      active = false;
+      supabase.removeChannel(channel);
+    };
   }, [profile]);
 
   useEffect(() => {
@@ -190,6 +241,24 @@ export default function Messaging() {
       setActiveId(data as string);
     }
     setShowNew(false);
+  };
+
+  const acceptIncomingCall = () => {
+    if (!incomingCall) return;
+    setCallTarget(incomingCall);
+    setIncomingCall(null);
+  };
+
+  const declineIncomingCall = async () => {
+    if (!incomingCall || !profile) return;
+    await supabase.from('call_signals').insert({
+      caller_id: profile.id,
+      target_id: incomingCall.id,
+      message_type: 'call-reject',
+      data: '',
+      call_type: incomingCall.type,
+    });
+    setIncomingCall(null);
   };
 
   const activeConversation = conversations.find((conversation) => conversation.id === activeId) ?? null;
@@ -329,6 +398,19 @@ export default function Messaging() {
         </div>
       )}
 
+      {incomingCall && !callTarget && (
+        <div className="fixed inset-0 z-[55] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+          <div className="card w-full max-w-sm p-6 text-center">
+            <Avatar name={incomingCall.full_name} id={incomingCall.id} size="xl" avatarUrl={incomingCall.avatar_url} />
+            <p className="mt-4 text-xl font-serif font-semibold text-gold-300">{incomingCall.full_name}</p>
+            <p className="mt-1 text-sm text-ink-300">Incoming {incomingCall.type} call</p>
+            <div className="mt-6 flex justify-center gap-3">
+              <button type="button" onClick={declineIncomingCall} className="btn-danger px-5">Decline</button>
+              <button type="button" onClick={acceptIncomingCall} className="btn-gold px-5">Answer</button>
+            </div>
+          </div>
+        </div>
+      )}
       {callTarget && <CallModal name={callTarget.full_name} userId={callTarget.id} avatarUrl={callTarget.avatar_url} callType={callTarget.type} onClose={() => setCallTarget(null)} />}
     </div>
   );

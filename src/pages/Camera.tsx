@@ -1,25 +1,37 @@
-import { useRef, useState } from 'react';
-import { Camera as CameraIcon, Loader2, Send, X, Aperture } from 'lucide-react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { Aperture, Camera as CameraIcon, Loader2, Send, Upload, Video as VideoIcon, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
+
+const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 
 export default function Camera() {
   const { profile } = useAuth();
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
+  const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [videoPreview, setVideoPreview] = useState<string | null>(null);
   const [caption, setCaption] = useState('');
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    return () => {
+      if (videoPreview) URL.revokeObjectURL(videoPreview);
+    };
+  }, [videoPreview]);
+
   const startCamera = async () => {
     try {
-      const s = await navigator.mediaDevices.getUserMedia({ video: true });
-      setStream(s);
+      setError('');
+      const nextStream = await navigator.mediaDevices.getUserMedia({ video: true });
+      setStream(nextStream);
       if (videoRef.current) {
-        videoRef.current.srcObject = s;
-        videoRef.current.play();
+        videoRef.current.srcObject = nextStream;
+        await videoRef.current.play();
       }
     } catch {
       setError('Camera access denied or unavailable.');
@@ -27,7 +39,7 @@ export default function Camera() {
   };
 
   const stopCamera = () => {
-    stream?.getTracks().forEach((t) => t.stop());
+    stream?.getTracks().forEach((track) => track.stop());
     setStream(null);
   };
 
@@ -37,69 +49,131 @@ export default function Camera() {
     const canvas = canvasRef.current;
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.drawImage(video, 0, 0);
+    const context = canvas.getContext('2d');
+    if (!context) return;
+    context.drawImage(video, 0, 0);
+    setVideoFile(null);
+    setVideoPreview(null);
     setPhoto(canvas.toDataURL('image/jpeg'));
   };
 
-  const share = async () => {
-    if (!photo || !profile) return;
-    setPosting(true);
-    const fileName = `${profile.id}-${Date.now()}.jpg`;
-    const blob = await (await fetch(photo)).blob();
-    const { data } = await supabase.storage.from('posts').upload(fileName, blob, { contentType: 'image/jpeg' });
-    let url = photo;
-    if (data) {
-      url = supabase.storage.from('posts').getPublicUrl(data.path).data.publicUrl;
+  const chooseVideo = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('video/')) {
+      setError('Please choose a video file.');
+      return;
     }
-    await supabase.from('posts').insert({
-      author_id: profile.id,
-      content: caption.trim() || null,
-      image_url: url,
-    });
-    setPosting(false);
+    if (file.size > MAX_VIDEO_BYTES) {
+      setError('Videos must be 100 MB or smaller.');
+      return;
+    }
+    stopCamera();
+    setError('');
     setPhoto(null);
-    setCaption('');
+    setVideoFile(file);
+    setVideoPreview(URL.createObjectURL(file));
   };
+
+  const clearMedia = () => {
+    setPhoto(null);
+    setVideoFile(null);
+    setVideoPreview(null);
+  };
+
+  const share = async () => {
+    if ((!photo && !videoFile) || !profile) return;
+    setPosting(true);
+    setError('');
+    let uploadedPath = '';
+
+    try {
+      const file = videoFile ?? await (await fetch(photo!)).blob();
+      const mediaType = videoFile ? 'video' : 'image';
+      const extension = videoFile
+        ? (videoFile.type.split('/')[1]?.split(';')[0] || 'mp4')
+        : 'jpg';
+      uploadedPath = `${profile.id}/${crypto.randomUUID()}.${extension}`;
+
+      const { error: uploadError } = await supabase.storage.from('posts').upload(uploadedPath, file, {
+        contentType: file.type || (mediaType === 'video' ? 'video/mp4' : 'image/jpeg'),
+        upsert: false,
+      });
+      if (uploadError) throw uploadError;
+
+      const { error: postError } = await supabase.from('posts').insert({
+        author_id: profile.id,
+        content: caption.trim(),
+        image_url: uploadedPath,
+        media_type: mediaType,
+      });
+      if (postError) {
+        await supabase.storage.from('posts').remove([uploadedPath]);
+        throw postError;
+      }
+
+      stopCamera();
+      clearMedia();
+      setCaption('');
+    } catch {
+      setError('Could not share your media right now. Please try again.');
+    } finally {
+      setPosting(false);
+    }
+  };
+
+  const hasMedia = Boolean(photo || videoFile);
 
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
-        <CameraIcon className="w-7 h-7 text-gold-400" />
-        <h1 className="text-3xl font-serif font-bold text-gold-300 embossed-text">Camera</h1>
+        <CameraIcon className="h-7 w-7 text-gold-400" />
+        <div>
+          <h1 className="text-3xl font-serif font-bold text-gold-300 embossed-text">Create</h1>
+          <p className="mt-1 text-sm text-ink-400">Share a photo or video with your feed.</p>
+        </div>
       </div>
 
       {error && <p className="text-sm text-red-400">{error}</p>}
 
       <div className="card p-6">
-        {!photo ? (
+        {!hasMedia ? (
           <>
-            <div className="aspect-video rounded-xl bg-ink-900 overflow-hidden flex items-center justify-center">
-              <video ref={videoRef} className="w-full h-full object-cover" playsInline muted />
-              {!stream && <CameraIcon className="w-12 h-12 text-gold-500/30" />}
+            <div className="flex aspect-video items-center justify-center overflow-hidden rounded-xl bg-ink-900">
+              <video ref={videoRef} className="h-full w-full object-cover" playsInline muted />
+              {!stream && <CameraIcon className="h-12 w-12 text-gold-500/30" />}
             </div>
-            <div className="flex gap-2 mt-4">
+            <div className="mt-4 flex flex-wrap gap-2">
               {!stream ? (
-                <button onClick={startCamera} className="btn-gold flex items-center gap-2">
-                  <CameraIcon className="w-4 h-4" /> Start Camera
+                <button type="button" onClick={startCamera} className="btn-gold flex items-center gap-2">
+                  <CameraIcon className="h-4 w-4" /> Start Camera
                 </button>
               ) : (
                 <>
-                  <button onClick={takePhoto} className="btn-gold flex items-center gap-2">
-                    <Aperture className="w-4 h-4" /> Take Photo
+                  <button type="button" onClick={takePhoto} className="btn-gold flex items-center gap-2">
+                    <Aperture className="h-4 w-4" /> Take Photo
                   </button>
-                  <button onClick={stopCamera} className="btn-ghost">Stop</button>
+                  <button type="button" onClick={stopCamera} className="btn-ghost">Stop</button>
                 </>
               )}
+              <button type="button" onClick={() => fileInputRef.current?.click()} className="btn-ghost flex items-center gap-2">
+                <Upload className="h-4 w-4" /> Upload Video
+              </button>
+              <input ref={fileInputRef} type="file" accept="video/*" className="hidden" onChange={chooseVideo} />
             </div>
+            <p className="mt-3 text-xs text-ink-500">Videos up to 100 MB are supported.</p>
           </>
         ) : (
           <>
-            <div className="relative">
-              <img src={photo} alt="Captured" className="w-full rounded-xl" />
-              <button onClick={() => setPhoto(null)} className="absolute top-2 right-2 p-2 rounded-lg bg-black/60 hover:bg-black/80">
-                <X className="w-4 h-4 text-white" />
+            <div className="relative overflow-hidden rounded-xl bg-ink-900">
+              {videoFile && videoPreview ? (
+                <video src={videoPreview} controls playsInline className="max-h-[28rem] w-full object-contain" />
+              ) : (
+                <img src={photo ?? ''} alt="Captured" className="w-full" />
+              )}
+              <button type="button" onClick={clearMedia} className="absolute right-2 top-2 rounded-lg bg-black/60 p-2 hover:bg-black/80">
+                <X className="h-4 w-4 text-white" />
               </button>
             </div>
             <div className="mt-4 space-y-3">
@@ -108,10 +182,10 @@ export default function Camera() {
                 rows={2}
                 placeholder="Add a caption..."
                 value={caption}
-                onChange={(e) => setCaption(e.target.value)}
+                onChange={(event) => setCaption(event.target.value)}
               />
-              <button onClick={share} disabled={posting} className="btn-gold flex items-center gap-2 disabled:opacity-50">
-                {posting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+              <button type="button" onClick={share} disabled={posting} className="btn-gold flex items-center gap-2 disabled:opacity-50">
+                {posting ? <Loader2 className="h-4 w-4 animate-spin" /> : videoFile ? <VideoIcon className="h-4 w-4" /> : <Send className="h-4 w-4" />}
                 Share to Feed
               </button>
             </div>

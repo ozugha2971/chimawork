@@ -75,6 +75,7 @@ export default function CallModal({
       target_id: userId,
       message_type: msg.type,
       data: msg.data ?? '',
+      call_type: callType,
     });
   }, [profile, userId]);
 
@@ -181,10 +182,11 @@ export default function CallModal({
     const checkIncoming = async () => {
       const { data: existing } = await supabase
         .from('call_signals')
-        .select('*')
+        .select('data, created_at')
         .eq('caller_id', userId)
         .eq('target_id', profile.id)
         .eq('message_type', 'offer')
+        .gt('created_at', new Date(Date.now() - 90_000).toISOString())
         .order('created_at', { ascending: false })
         .limit(1);
 
@@ -195,6 +197,20 @@ export default function CallModal({
         const pc = pcRef.current;
         if (pc && existing[0].data) {
           await pc.setRemoteDescription(JSON.parse(existing[0].data));
+          const { data: candidates } = await supabase
+            .from('call_signals')
+            .select('data')
+            .eq('caller_id', userId)
+            .eq('target_id', profile.id)
+            .eq('message_type', 'ice-candidate')
+            .gt('created_at', new Date(Date.now() - 90_000).toISOString())
+            .order('created_at', { ascending: true });
+          for (const candidate of candidates ?? []) {
+            if (!candidate.data || !pcRef.current) continue;
+            try {
+              await pcRef.current.addIceCandidate(JSON.parse(candidate.data));
+            } catch { /* ignore an expired candidate */ }
+          }
           const answer = await pc.createAnswer();
           await pc.setLocalDescription(answer);
           await sendSignal({ type: 'answer', data: JSON.stringify(answer) });
