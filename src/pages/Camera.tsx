@@ -115,6 +115,7 @@ export default function Camera({ onPublished }: { onPublished?: (page: PageId) =
         media_type: mediaType,
         visibility: destination === 'bloody' ? 'public' : audience,
         destination,
+        expires_at: destination === 'story' ? new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() : null,
       });
       if (postError) {
         await supabase.storage.from('posts').remove([uploadedPath]);

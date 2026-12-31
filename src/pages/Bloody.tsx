@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ArrowDown, ArrowUp, Check, ChevronRight, Flame, Heart, Loader2, MessageCircle,
-  MoreHorizontal, Pause, Play, Send, Share2, Volume2, VolumeX, X,
+  ArrowDown, ArrowUp, Check, Flame, Heart, Loader2, MessageCircle,
+  Pause, Play, Send, Share2, Volume2, VolumeX, X,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
@@ -19,6 +19,7 @@ type BloodyVideo = {
   location: string;
   caption: string;
   videoUrl: string;
+  mediaType: 'video' | 'image';
   likeCount: number;
   commentCount: number;
   source: FeedSource;
@@ -45,6 +46,7 @@ const DEMO_VIDEOS: BloodyVideo[] = [
     location: 'Lagos, NG',
     caption: 'Golden hour on the coast. Keep moving with the light. #Lagos #GoldenHour',
     videoUrl: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
+    mediaType: 'video',
     likeCount: 24800,
     commentCount: 382,
     source: 'demo',
@@ -58,6 +60,7 @@ const DEMO_VIDEOS: BloodyVideo[] = [
     location: 'London, UK',
     caption: 'Rain, reflections, and a city that never really sleeps. #London #CityPulse',
     videoUrl: 'https://media.w3.org/2010/05/sintel/trailer.mp4',
+    mediaType: 'video',
     likeCount: 17600,
     commentCount: 219,
     source: 'demo',
@@ -71,6 +74,7 @@ const DEMO_VIDEOS: BloodyVideo[] = [
     location: 'Tokyo, JP',
     caption: 'A quiet frame in a loud city. #Tokyo #NightWalk',
     videoUrl: 'https://media.w3.org/2010/05/bunny/trailer.mp4',
+    mediaType: 'video',
     likeCount: 31400,
     commentCount: 501,
     source: 'demo',
@@ -84,6 +88,7 @@ const DEMO_VIDEOS: BloodyVideo[] = [
     location: 'New York, US',
     caption: 'Find your rhythm and let the rest catch up. #NYC #StreetStyle',
     videoUrl: 'https://media.w3.org/2010/05/video/movie_300.mp4',
+    mediaType: 'video',
     likeCount: 12700,
     commentCount: 148,
     source: 'demo',
@@ -97,6 +102,7 @@ const DEMO_VIDEOS: BloodyVideo[] = [
     location: 'Cape Town, ZA',
     caption: 'Fresh air, open roads, new ideas. #CapeTown #Outside',
     videoUrl: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.webm',
+    mediaType: 'video',
     likeCount: 9200,
     commentCount: 96,
     source: 'demo',
@@ -110,6 +116,7 @@ const DEMO_VIDEOS: BloodyVideo[] = [
     location: 'São Paulo, BR',
     caption: 'Colour is a state of mind. #SaoPaulo #CreateMore',
     videoUrl: 'https://media.w3.org/2010/05/sintel/trailer.mp4',
+    mediaType: 'video',
     likeCount: 20400,
     commentCount: 306,
     source: 'demo',
@@ -138,11 +145,12 @@ export default function Bloody({ onCreate }: BloodyProps) {
       .select(`
         id, author_id, content, image_url, media_type, destination, location,
         like_count:post_likes(count),
+        comment_count:post_comments(count),
         author:profiles!posts_author_id_fkey(full_name, avatar_url, username)
       `)
       .eq('destination', 'bloody')
       .eq('visibility', 'public')
-      .eq('media_type', 'video')
+      .in('media_type', ['video', 'image'])
       .order('created_at', { ascending: false })
       .limit(40);
 
@@ -175,8 +183,9 @@ export default function Bloody({ onCreate }: BloodyProps) {
         location: row.location || 'Global creator',
         caption: row.content ?? '',
         videoUrl,
+        mediaType: row.media_type === 'image' ? 'image' : 'video',
         likeCount: row.like_count?.[0]?.count ?? 0,
-        commentCount: 0,
+        commentCount: row.comment_count?.[0]?.count ?? 0,
         source: 'database',
       });
     }
@@ -274,8 +283,6 @@ export default function Bloody({ onCreate }: BloodyProps) {
     }
   };
 
-  const activeVideo = videos[activeIndex];
-
   return (
     <div className="relative -m-4 flex min-h-[calc(100vh-4.5rem)] flex-col bg-ink-900 lg:-m-8 lg:min-h-screen">
       <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between px-4 py-4 lg:px-8">
@@ -314,17 +321,21 @@ export default function Bloody({ onCreate }: BloodyProps) {
           {videos.map((video, index) => (
             <div key={video.id} className="flex h-full snap-start items-center justify-center px-0 py-0 sm:px-4 lg:px-0">
               <article className="relative h-full w-full overflow-hidden bg-ink-800 sm:h-[calc(100%-2rem)] sm:max-w-[28rem] sm:rounded-[2rem] sm:border sm:border-gold-500/15 sm:shadow-2xl lg:h-[min(90vh,52rem)]">
-                <video
-                  ref={(element) => { videoRefs.current[video.id] = element; }}
-                  src={video.videoUrl}
-                  className="absolute inset-0 h-full w-full object-cover"
-                  autoPlay={index === 0}
-                  muted={muted}
-                  loop
-                  playsInline
-                  preload={Math.abs(index - activeIndex) <= 1 ? 'auto' : 'metadata'}
-                  onClick={() => { if (index === activeIndex) setPaused((current) => !current); }}
-                />
+                {video.mediaType === 'video' ? (
+                  <video
+                    ref={(element) => { videoRefs.current[video.id] = element; }}
+                    src={video.videoUrl}
+                    className="absolute inset-0 h-full w-full object-cover"
+                    autoPlay={index === 0}
+                    muted={muted}
+                    loop
+                    playsInline
+                    preload={Math.abs(index - activeIndex) <= 1 ? 'auto' : 'metadata'}
+                    onClick={() => { if (index === activeIndex) setPaused((current) => !current); }}
+                  />
+                ) : (
+                  <img src={video.videoUrl} alt="" className="absolute inset-0 h-full w-full object-cover" onClick={() => { if (index === activeIndex) setPaused((current) => !current); }} />
+                )}
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/55 via-transparent to-black/85" />
                 <div className="absolute inset-x-0 bottom-0 z-10 flex items-end gap-4 p-5 pb-7">
                   <div className="min-w-0 flex-1">

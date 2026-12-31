@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import {
-  ChevronLeft, Globe, Heart, Home, ImagePlus, Loader2, MessageSquare, MessageCircle,
-  PlayCircle, Search, Send, UserCircle, Users, Video as VideoIcon, X,
+  ChevronLeft, Globe, Heart, ImagePlus, Loader2, MessageCircle,
+  PlayCircle, Send, Users, Video as VideoIcon, X,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
@@ -57,11 +57,12 @@ export default function Posts({ onNavigate }: { onNavigate: (page: PageId) => vo
     const { data } = await supabase
       .from('posts')
       .select(`
-        id, content, image_url, media_type, visibility, created_at, author_id,
+        id, content, image_url, media_type, visibility, expires_at, created_at, author_id,
         author:profiles!posts_author_id_fkey(full_name, avatar_url, username),
         like_count:post_likes(count),
         liked_by_me:post_likes(user_id)
       `)
+      .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
       .order('created_at', { ascending: false })
       .limit(100);
     if (data) {
@@ -390,13 +391,6 @@ export default function Posts({ onNavigate }: { onNavigate: (page: PageId) => vo
         />
       )}
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-md items-center justify-around border-t border-gold-500/10 bg-ink-900/95 px-4 py-3 backdrop-blur lg:hidden">
-        <button type="button" onClick={() => onNavigate('posts')} className="text-gold-400"><Home className="h-5 w-5" /></button>
-        <button type="button" onClick={() => onNavigate('users')} className="text-ink-400 hover:text-gold-300"><Search className="h-5 w-5" /></button>
-        <button type="button" onClick={() => onNavigate('camera')} className="text-ink-400 hover:text-gold-300"><MessageSquare className="h-5 w-5 rotate-90" /></button>
-        <button type="button" onClick={() => onNavigate('messaging')} className="text-ink-400 hover:text-gold-300"><MessageSquare className="h-5 w-5" /></button>
-        <button type="button" onClick={() => onNavigate('settings')} className="text-ink-400 hover:text-gold-300"><UserCircle className="h-5 w-5" /></button>
-      </nav>
     </div>
   );
 }
