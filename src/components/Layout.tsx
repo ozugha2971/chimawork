@@ -1,8 +1,8 @@
 import { type ReactNode, useState } from 'react';
 import {
-  Droplet, MessageSquare, PlayCircle, Users, UsersRound,
+  Droplet, Flame, MessageSquare, PlayCircle, Users, UsersRound,
   Shield, LogOut, Menu, X, UserCog, Camera, CalendarDays,
-  Radio, Ghost, Settings2,
+  Radio, Ghost, Settings2, UserCircle,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { usePresence } from '../lib/usePresence';
@@ -13,7 +13,7 @@ import ProfileEditModal from './ProfileEditModal';
 import NotificationsMenu from './NotificationsMenu';
 
 export type PageId =
-  | 'dashboard' | 'messaging' | 'posts' | 'camera' | 'users'
+  | 'dashboard' | 'bloody' | 'messaging' | 'posts' | 'camera' | 'users'
   | 'groups' | 'events' | 'leaderboard' | 'analytics' | 'assistant' | 'settings'
   | 'voicerooms' | 'creator' | 'integrations' | 'aistudio' | 'admin';
 
@@ -21,6 +21,7 @@ const NAV_SECTIONS: { label: string; items: { id: PageId; label: string; icon: t
   {
     label: 'Main',
     items: [
+      { id: 'bloody', label: 'Bloody', icon: Flame },
       { id: 'messaging', label: 'Messaging', icon: MessageSquare },
       { id: 'voicerooms', label: 'Voice Rooms', icon: Radio },
       { id: 'posts', label: 'Story', icon: PlayCircle },
@@ -30,7 +31,7 @@ const NAV_SECTIONS: { label: string; items: { id: PageId; label: string; icon: t
   {
     label: 'Community',
     items: [
-      { id: 'users', label: 'Members', icon: Users },
+      { id: 'users', label: 'Friends', icon: Users },
       { id: 'groups', label: 'Groups', icon: UsersRound },
       { id: 'events', label: 'Events', icon: CalendarDays },
     ],
@@ -47,10 +48,12 @@ export default function Layout({
   current,
   onNavigate,
   children,
+  hideMobileDock = false,
 }: {
   current: PageId;
   onNavigate: (page: PageId) => void;
   children: ReactNode;
+  hideMobileDock?: boolean;
 }) {
   const { profile, signOut, refreshProfile } = useAuth();
   const { onlineUsers } = usePresence();
@@ -138,10 +141,6 @@ export default function Layout({
             <p className="text-xs text-ink-300 truncate">{ghostMode ? 'Ghost mode active' : (profile?.username ? `@${profile.username}` : profile?.email)}</p>
           </div>
         </div>
-        <button onClick={() => onNavigate('settings')} className="nav-item w-full mt-1">
-          <Settings2 className="w-5 h-5" />
-          <span>Settings</span>
-        </button>
         <button onClick={() => setShowProfileEdit(true)} className="nav-item w-full mt-1">
           <UserCog className="w-5 h-5" />
           <span>Edit Profile</span>
@@ -195,7 +194,25 @@ export default function Layout({
         </button>
       )}
 
+      {!hideMobileDock && (
+        <nav className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-gold-500/15 bg-ink-900/95 px-3 py-2.5 backdrop-blur-xl lg:hidden">
+          <MobileDockButton active={current === 'camera'} label="Camera" onClick={() => onNavigate('camera')}><Camera className="h-5 w-5" /></MobileDockButton>
+          <MobileDockButton active={current === 'posts'} label="Story" onClick={() => onNavigate('posts')}><PlayCircle className="h-5 w-5" /></MobileDockButton>
+          <MobileDockButton active={current === 'bloody'} label="Bloody" onClick={() => onNavigate('bloody')}><Flame className="h-5 w-5" /></MobileDockButton>
+          <MobileDockButton active={current === 'messaging'} label="Messages" onClick={() => onNavigate('messaging')}><MessageSquare className="h-5 w-5" /></MobileDockButton>
+          <MobileDockButton active={current === 'settings'} label="Profile" onClick={() => onNavigate('settings')}><UserCircle className="h-5 w-5" /></MobileDockButton>
+        </nav>
+      )}
       {showProfileEdit && <ProfileEditModal onClose={() => setShowProfileEdit(false)} />}
     </div>
+  );
+}
+
+function MobileDockButton({ active, label, onClick, children }: { active: boolean; label: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} className={`flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl px-1 py-1 text-[10px] transition-colors ${active ? 'text-gold-300' : 'text-ink-400 hover:text-gold-200'}`}>
+      <span className={`flex h-8 w-10 items-center justify-center rounded-xl ${active ? 'bg-gold-500/15' : ''}`}>{children}</span>
+      <span>{label}</span>
+    </button>
   );
 }

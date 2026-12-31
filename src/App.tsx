@@ -8,6 +8,7 @@ import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Messaging from "./pages/Messaging";
 import Posts from "./pages/Posts";
+import Bloody from "./pages/Bloody";
 import Users from "./pages/Users";
 import Groups from "./pages/Groups";
 import Admin from "./pages/Admin";
@@ -26,7 +27,8 @@ import { Loader2 } from "lucide-react";
 function AppContent() {
   const { session, loading, passwordRecovery } = useAuth();
   const [gateOpen, setGateOpen] = useState(false);
-  const [page, setPage] = useState<PageId>("posts");
+  const [page, setPage] = useState<PageId>("bloody");
+  const [mobileMessageDetail, setMobileMessageDetail] = useState(false);
 
   if (!gateOpen && !passwordRecovery) return <Gate onEnter={() => setGateOpen(true)} />;
 
@@ -46,15 +48,16 @@ function AppContent() {
   return (
     <ThemeProvider>
       <PresenceProvider>
-        <Layout current={page} onNavigate={setPage}>
+        <Layout current={page} onNavigate={setPage} hideMobileDock={page === "messaging" && mobileMessageDetail}>
           {page === "dashboard" && <Dashboard />}
-          {page === "messaging" && <Messaging />}
+          {page === "bloody" && <Bloody onCreate={() => setPage("camera")} />}
+          {page === "messaging" && <Messaging onDetailChange={setMobileMessageDetail} />}
           {page === "posts" && <Posts onNavigate={setPage} />}
           {page === "users" && <Users onNavigate={(target) => setPage(target)} />}
           {page === "groups" && <Groups />}
           {page === "admin" && <Admin />}
           {page === "assistant" && <Assistant />}
-          {page === "camera" && <Camera />}
+          {page === "camera" && <Camera onPublished={(destination) => setPage(destination)} />}
           {page === "events" && <Events />}
           {page === "leaderboard" && <Leaderboard />}
           {page === "analytics" && <Analytics />}

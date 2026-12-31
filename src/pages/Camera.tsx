@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Aperture, Camera as CameraIcon, Globe, Loader2, Send, Upload, Users, Video as VideoIcon, X } from 'lucide-react';
+import type { PageId } from '../components/Layout';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 
 const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 
 type Visibility = 'friends' | 'public';
+type Destination = 'story' | 'bloody';
 
-export default function Camera() {
+export default function Camera({ onPublished }: { onPublished?: (page: PageId) => void }) {
   const { profile } = useAuth();
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -18,6 +20,7 @@ export default function Camera() {
   const [videoPreview, setVideoPreview] = useState<string | null>(null);
   const [caption, setCaption] = useState('');
   const [audience, setAudience] = useState<Visibility>('friends');
+  const [destination, setDestination] = useState<Destination>('story');
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState('');
 
@@ -110,7 +113,8 @@ export default function Camera() {
         content: caption.trim(),
         image_url: uploadedPath,
         media_type: mediaType,
-        visibility: audience,
+        visibility: destination === 'bloody' ? 'public' : audience,
+        destination,
       });
       if (postError) {
         await supabase.storage.from('posts').remove([uploadedPath]);
@@ -120,6 +124,7 @@ export default function Camera() {
       stopCamera();
       clearMedia();
       setCaption('');
+      onPublished?.(destination === 'bloody' ? 'bloody' : 'posts');
     } catch {
       setError('Could not share your media right now. Please try again.');
     } finally {
@@ -188,32 +193,47 @@ export default function Camera() {
                 value={caption}
                 onChange={(event) => setCaption(event.target.value)}
               />
-              <button type="button" onClick={share} disabled={posting} className="btn-gold flex items-center gap-2 disabled:opacity-50">
-                {posting ? <Loader2 className="h-4 w-4 animate-spin" /> : videoFile ? <VideoIcon className="h-4 w-4" /> : <Send className="h-4 w-4" />}
-                Add to Story
-              </button>
-              <p className="text-xs text-ink-400">Who can see this?</p>
+              <p className="text-xs text-ink-400">Where should this go?</p>
               <div className="flex gap-2">
                 <button
                   type="button"
-                  onClick={() => setAudience('friends')}
-                  className={`flex flex-1 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm transition-colors ${
-                    audience === 'friends' ? 'border-gold-500 bg-gold-500/10 text-gold-300' : 'border-ink-600 text-ink-300 hover:border-ink-500'
-                  }`}
+                  onClick={() => setDestination('bloody')}
+                  className={`flex flex-1 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm transition-colors ${destination === 'bloody' ? 'border-gold-500 bg-gold-500/10 text-gold-300' : 'border-ink-600 text-ink-300 hover:border-ink-500'}`}
                 >
-                  <Users className="h-4 w-4" /> Friends only
+                  <VideoIcon className="h-4 w-4" /> Post to Bloody
                 </button>
                 <button
                   type="button"
-                  onClick={() => setAudience('public')}
-                  className={`flex flex-1 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm transition-colors ${
-                    audience === 'public' ? 'border-gold-500 bg-gold-500/10 text-gold-300' : 'border-ink-600 text-ink-300 hover:border-ink-500'
-                  }`}
+                  onClick={() => setDestination('story')}
+                  className={`flex flex-1 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm transition-colors ${destination === 'story' ? 'border-gold-500 bg-gold-500/10 text-gold-300' : 'border-ink-600 text-ink-300 hover:border-ink-500'}`}
                 >
-                  <Globe className="h-4 w-4" /> Public
+                  <Aperture className="h-4 w-4" /> Post to Story
                 </button>
               </div>
-              <p className="text-[11px] text-ink-500">Only friends can see it — or flip it to Public for everyone.</p>
+              {destination === 'story' && <p className="text-xs text-ink-400">Who can see this?</p>}
+              {destination === 'story' && <>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAudience('friends')}
+                    className={`flex flex-1 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm transition-colors ${audience === 'friends' ? 'border-gold-500 bg-gold-500/10 text-gold-300' : 'border-ink-600 text-ink-300 hover:border-ink-500'}`}
+                  >
+                    <Users className="h-4 w-4" /> Friends only
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAudience('public')}
+                    className={`flex flex-1 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm transition-colors ${audience === 'public' ? 'border-gold-500 bg-gold-500/10 text-gold-300' : 'border-ink-600 text-ink-300 hover:border-ink-500'}`}
+                  >
+                    <Globe className="h-4 w-4" /> Public
+                  </button>
+                </div>
+                <p className="text-[11px] text-ink-500">Only friends can see it — or flip it to Public for everyone.</p>
+              </>}
+              <button type="button" onClick={share} disabled={posting} className="btn-gold flex items-center gap-2 disabled:opacity-50">
+                {posting ? <Loader2 className="h-4 w-4 animate-spin" /> : videoFile ? <VideoIcon className="h-4 w-4" /> : <Send className="h-4 w-4" />}
+                Publish
+              </button>
             </div>
           </>
         )}

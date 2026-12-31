@@ -39,7 +39,7 @@ type Message = {
 
 type CallTarget = ContactProfile & { type: CallType };
 
-export default function Messaging() {
+export default function Messaging({ onDetailChange }: { onDetailChange?: (open: boolean) => void }) {
   const { profile } = useAuth();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -103,8 +103,7 @@ export default function Messaging() {
     }).filter(Boolean) as Conversation[];
 
     setConversations(next);
-    if (next.length > 0 && !activeId) setActiveId(next[0].id);
-    if (activeId && !next.some((conversation) => conversation.id === activeId)) setActiveId(next[0]?.id ?? null);
+    if (activeId && !next.some((conversation) => conversation.id === activeId)) setActiveId(null);
     setLoading(false);
   };
 
@@ -163,6 +162,7 @@ export default function Messaging() {
   }, [profile]);
 
   useEffect(() => {
+    onDetailChange?.(Boolean(activeId));
     if (!activeId) {
       setMessages([]);
       return;
@@ -192,7 +192,7 @@ export default function Messaging() {
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
-  }, [activeId]);
+  }, [activeId, onDetailChange]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
