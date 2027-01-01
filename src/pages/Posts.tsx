@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import {
   ChevronLeft, Globe, Heart, ImagePlus, Loader2, MessageCircle,
-  PlayCircle, Send, Users, Video as VideoIcon, X,
+  PlayCircle, Send, Trash2, Users, Video as VideoIcon, X,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
@@ -15,6 +15,8 @@ type StoryPost = {
   id: string;
   content: string | null;
   image_url: string | null;
+  media_path: string | null;
+  destination: 'story' | 'bloody';
   created_at: string;
   author_id: string;
   author: { full_name: string; avatar_url: string | null; username: string | null } | null;
@@ -57,7 +59,7 @@ export default function Posts({ onNavigate }: { onNavigate: (page: PageId) => vo
     const { data } = await supabase
       .from('posts')
       .select(`
-        id, content, image_url, media_type, visibility, expires_at, created_at, author_id,
+        id, content, image_url, media_type, destination, visibility, expires_at, created_at, author_id,
         author:profiles!posts_author_id_fkey(full_name, avatar_url, username),
         like_count:post_likes(count),
         liked_by_me:post_likes(user_id)
@@ -74,6 +76,7 @@ export default function Posts({ onNavigate }: { onNavigate: (page: PageId) => vo
         }
         return {
           ...p,
+          media_path: p.image_url as string | null,
           image_url: mediaUrl,
           media_type: p.media_type === 'video' ? 'video' : 'image',
           visibility: p.visibility === 'public' ? 'public' : 'friends',
@@ -162,6 +165,20 @@ export default function Posts({ onNavigate }: { onNavigate: (page: PageId) => vo
     } finally {
       setPosting(false);
     }
+  };
+
+  const deleteStory = async (story: StoryPost) => {
+    if (!profile || story.author_id !== profile.id) return;
+    if (!window.confirm('Remove this Story? This cannot be undone.')) return;
+    const { error: deleteError } = await supabase.from('posts').delete().eq('id', story.id).eq('author_id', profile.id);
+    if (deleteError) {
+      setError('Could not remove your Story right now.');
+      return;
+    }
+    if (story.media_path && !story.media_path.startsWith('http')) {
+      await supabase.storage.from('posts').remove([story.media_path]);
+    }
+    setStories((current) => current.filter((item) => item.id !== story.id));
   };
 
   const toggleLike = async (post: StoryPost) => {
@@ -346,10 +363,15 @@ export default function Posts({ onNavigate }: { onNavigate: (page: PageId) => vo
                     {story.author?.username && <p className="text-xs text-ink-400">@{story.author.username}</p>}
                     <span className="text-xs text-ink-500">· {formatTime(story.created_at)}</span>
                     {story.author_id === profile?.id && (
-                      <span className="flex items-center gap-1 rounded-full border border-gold-500/30 px-2 py-0.5 text-[10px] text-gold-400">
-                        {story.visibility === 'public' ? <Globe className="h-3 w-3" /> : <Users className="h-3 w-3" />}
-                        {story.visibility === 'public' ? 'Public' : 'Friends'}
-                      </span>
+                      <>
+                        <span className="flex items-center gap-1 rounded-full border border-gold-500/30 px-2 py-0.5 text-[10px] text-gold-400">
+                          {story.visibility === 'public' ? <Globe className="h-3 w-3" /> : <Users className="h-3 w-3" />}
+                          {story.visibility === 'public' ? 'Public' : 'Friends'}
+                        </span>
+                        <button type="button" onClick={() => deleteStory(story)} className="ml-auto rounded-lg p-1.5 text-ink-500 transition-colors hover:bg-red-500/10 hover:text-red-400" aria-label="Remove Story">
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </>
                     )}
                   </div>
                   {story.content && <p className="mt-1 whitespace-pre-wrap text-ink-100">{story.content}</p>}

@@ -1,23 +1,30 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { Aperture, Camera as CameraIcon, Globe, Loader2, Send, Upload, Users, Video as VideoIcon, X } from 'lucide-react';
+import { Aperture, Camera as CameraIcon, ChevronLeft, CircleStop, FlipHorizontal, Globe, ImagePlus, Loader2, Send, Sparkles, Trash2, Upload, Users, Video as VideoIcon, X, Zap } from 'lucide-react';
 import type { PageId } from '../components/Layout';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 
 const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
-
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 type Visibility = 'friends' | 'public';
 type Destination = 'story' | 'bloody';
+type MediaKind = 'image' | 'video';
+type CameraMode = 'photo' | 'video';
 
 export default function Camera({ onPublished }: { onPublished?: (page: PageId) => void }) {
   const { profile } = useAuth();
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const mediaInputRef = useRef<HTMLInputElement>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
   const [stream, setStream] = useState<MediaStream | null>(null);
-  const [photo, setPhoto] = useState<string | null>(null);
-  const [videoFile, setVideoFile] = useState<File | null>(null);
-  const [videoPreview, setVideoPreview] = useState<string | null>(null);
+  const [mode, setMode] = useState<CameraMode>('photo');
+  const [recording, setRecording] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [capturedPhoto, setCapturedPhoto] = useState<string | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [mediaKind, setMediaKind] = useState<MediaKind | null>(null);
   const [caption, setCaption] = useState('');
   const [audience, setAudience] = useState<Visibility>('friends');
   const [destination, setDestination] = useState<Destination>('story');
@@ -26,14 +33,15 @@ export default function Camera({ onPublished }: { onPublished?: (page: PageId) =
 
   useEffect(() => {
     return () => {
-      if (videoPreview) URL.revokeObjectURL(videoPreview);
+      stream?.getTracks().forEach((track) => track.stop());
+      if (previewUrl?.startsWith('blob:')) URL.revokeObjectURL(previewUrl);
     };
-  }, [videoPreview]);
+  }, [stream, previewUrl]);
 
   const startCamera = async () => {
     try {
       setError('');
-      const nextStream = await navigator.mediaDevices.getUserMedia({ video: true });
+      const nextStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: mode === 'video' });
       setStream(nextStream);
       if (videoRef.current) {
         videoRef.current.srcObject = nextStream;
@@ -45,8 +53,11 @@ export default function Camera({ onPublished }: { onPublished?: (page: PageId) =
   };
 
   const stopCamera = () => {
+    recorderRef.current?.stop();
+    recorderRef.current = null;
     stream?.getTracks().forEach((track) => track.stop());
     setStream(null);
+    setRecording(false);
   };
 
   const takePhoto = () => {
@@ -58,61 +69,92 @@ export default function Camera({ onPublished }: { onPublished?: (page: PageId) =
     const context = canvas.getContext('2d');
     if (!context) return;
     context.drawImage(video, 0, 0);
-    setVideoFile(null);
-    setVideoPreview(null);
-    setPhoto(canvas.toDataURL('image/jpeg'));
+    setSelectedFile(null);
+    setPreviewUrl(null);
+    setMediaKind('image');
+    setCapturedPhoto(canvas.toDataURL('image/jpeg', 0.9));
+    stopCamera();
   };
 
-  const chooseVideo = (event: ChangeEvent<HTMLInputElement>) => {
+  const startRecording = () => {
+    if (!stream || recording) return;
+    if (!MediaRecorder.isTypeSupported('video/webm')) {
+      setError('Video recording is not supported in this browser. Upload a video instead.');
+      return;
+    }
+    chunksRef.current = [];
+    const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+    recorder.ondataavailable = (event) => { if (event.data.size > 0) chunksRef.current.push(event.data); };
+    recorder.onstop = () => {
+      const blob = new Blob(chunksRef.current, { type: 'video/webm' });
+      const file = new File([blob], 'bloody-capture.webm', { type: 'video/webm' });
+      setSelectedFile(file);
+      setCapturedPhoto(null);
+      setMediaKind('video');
+      setPreviewUrl(URL.createObjectURL(file));
+    };
+    recorder.start();
+    recorderRef.current = recorder;
+    setRecording(true);
+  };
+
+  const stopRecording = () => {
+    if (!recorderRef.current) return;
+    recorderRef.current.stop();
+    stream?.getTracks().forEach((track) => track.stop());
+    setStream(null);
+    setRecording(false);
+  };
+
+  const chooseMedia = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
-    if (!file.type.startsWith('video/')) {
-      setError('Please choose a video file.');
+    const isVideo = file.type.startsWith('video/');
+    const isImage = file.type.startsWith('image/');
+    if (!isVideo && !isImage) {
+      setError('Please choose a photo or video.');
       return;
     }
-    if (file.size > MAX_VIDEO_BYTES) {
-      setError('Videos must be 100 MB or smaller.');
+    if (file.size > (isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES)) {
+      setError(isVideo ? 'Videos must be 100 MB or smaller.' : 'Photos must be 10 MB or smaller.');
       return;
     }
-    stopCamera();
     setError('');
-    setPhoto(null);
-    setVideoFile(file);
-    setVideoPreview(URL.createObjectURL(file));
+    stopCamera();
+    setSelectedFile(file);
+    setCapturedPhoto(null);
+    setMediaKind(isVideo ? 'video' : 'image');
+    setPreviewUrl(URL.createObjectURL(file));
   };
 
   const clearMedia = () => {
-    setPhoto(null);
-    setVideoFile(null);
-    setVideoPreview(null);
+    setSelectedFile(null);
+    setCapturedPhoto(null);
+    setMediaKind(null);
+    setPreviewUrl(null);
+    setCaption('');
   };
 
-  const share = async () => {
-    if ((!photo && !videoFile) || !profile) return;
+  const publish = async () => {
+    if ((!selectedFile && !capturedPhoto) || !profile || !mediaKind) return;
     setPosting(true);
     setError('');
     let uploadedPath = '';
-
     try {
-      const file = videoFile ?? await (await fetch(photo!)).blob();
-      const mediaType = videoFile ? 'video' : 'image';
-      const extension = videoFile
-        ? (videoFile.type.split('/')[1]?.split(';')[0] || 'mp4')
-        : 'jpg';
+      const file = selectedFile ?? await (await fetch(capturedPhoto!)).blob();
+      const extension = mediaKind === 'video' ? (file.type.split('/')[1]?.split(';')[0] || 'webm') : 'jpg';
       uploadedPath = `${profile.id}/${crypto.randomUUID()}.${extension}`;
-
       const { error: uploadError } = await supabase.storage.from('posts').upload(uploadedPath, file, {
-        contentType: file.type || (mediaType === 'video' ? 'video/mp4' : 'image/jpeg'),
+        contentType: file.type || (mediaKind === 'video' ? 'video/webm' : 'image/jpeg'),
         upsert: false,
       });
       if (uploadError) throw uploadError;
-
       const { error: postError } = await supabase.from('posts').insert({
         author_id: profile.id,
         content: caption.trim(),
         image_url: uploadedPath,
-        media_type: mediaType,
+        media_type: mediaKind,
         visibility: destination === 'bloody' ? 'public' : audience,
         destination,
         expires_at: destination === 'story' ? new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() : null,
@@ -121,125 +163,50 @@ export default function Camera({ onPublished }: { onPublished?: (page: PageId) =
         await supabase.storage.from('posts').remove([uploadedPath]);
         throw postError;
       }
-
       stopCamera();
       clearMedia();
-      setCaption('');
       onPublished?.(destination === 'bloody' ? 'bloody' : 'posts');
     } catch {
-      setError('Could not share your media right now. Please try again.');
+      setError('Could not publish your media right now. Please try again.');
     } finally {
       setPosting(false);
     }
   };
 
-  const hasMedia = Boolean(photo || videoFile);
+  const mediaPreview = previewUrl ?? capturedPhoto;
+  const hasMedia = Boolean(mediaPreview);
 
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <CameraIcon className="h-7 w-7 text-gold-400" />
-        <div>
-          <h1 className="text-3xl font-serif font-bold text-gold-300 embossed-text">Create</h1>
-          <p className="mt-1 text-sm text-ink-400">Add a photo or video to your story.</p>
+  if (hasMedia) {
+    return (
+      <div className="mx-auto max-w-xl space-y-4 pb-20 lg:pb-0">
+        <div className="flex items-center gap-3"><button type="button" onClick={clearMedia} className="rounded-lg p-2 text-ink-300 hover:bg-ink-700"><ChevronLeft className="h-5 w-5" /></button><div><h1 className="text-2xl font-serif font-bold text-gold-300">Edit your capture</h1><p className="text-sm text-ink-400">Add a caption, then choose where it belongs.</p></div></div>
+        <div className="relative mx-auto aspect-[9/16] max-h-[62vh] overflow-hidden rounded-[2rem] border border-gold-500/20 bg-black shadow-2xl">
+          {mediaKind === 'video' ? <video src={mediaPreview ?? ''} controls playsInline autoPlay className="h-full w-full object-cover" /> : <img src={mediaPreview ?? ''} alt="Capture preview" className="h-full w-full object-cover" />}
+          <button type="button" onClick={clearMedia} className="absolute right-3 top-3 rounded-full bg-black/60 p-2 text-white hover:bg-black/80"><Trash2 className="h-4 w-4" /></button>
+        </div>
+        <div className="card space-y-4 p-5">
+          <textarea className="input-field resize-none" rows={3} placeholder="Write a caption or add hashtags..." value={caption} onChange={(event) => setCaption(event.target.value)} />
+          <div><p className="mb-2 text-xs uppercase tracking-[0.14em] text-gold-500/70">Destination</p><div className="grid grid-cols-2 gap-2"><button type="button" onClick={() => setDestination('bloody')} className={`rounded-xl border p-3 text-left text-sm ${destination === 'bloody' ? 'border-gold-400 bg-gold-500/10 text-gold-200' : 'border-ink-600 text-ink-300'}`}><span className="flex items-center gap-2 font-semibold"><Sparkles className="h-4 w-4" /> Post to Bloody</span><span className="mt-1 block text-xs text-ink-400">Public global feed</span></button><button type="button" onClick={() => setDestination('story')} className={`rounded-xl border p-3 text-left text-sm ${destination === 'story' ? 'border-gold-400 bg-gold-500/10 text-gold-200' : 'border-ink-600 text-ink-300'}`}><span className="flex items-center gap-2 font-semibold"><Aperture className="h-4 w-4" /> Post to Story</span><span className="mt-1 block text-xs text-ink-400">Disappears after 24 hours</span></button></div></div>
+          {destination === 'story' && <div className="flex gap-2"><button type="button" onClick={() => setAudience('friends')} className={`flex-1 rounded-xl border px-3 py-2 text-sm ${audience === 'friends' ? 'border-gold-400 text-gold-200' : 'border-ink-600 text-ink-300'}`}><Users className="mr-1 inline h-4 w-4" /> Friends only</button><button type="button" onClick={() => setAudience('public')} className={`flex-1 rounded-xl border px-3 py-2 text-sm ${audience === 'public' ? 'border-gold-400 text-gold-200' : 'border-ink-600 text-ink-300'}`}><Globe className="mr-1 inline h-4 w-4" /> Everyone</button></div>}
+          {error && <p className="text-sm text-red-400">{error}</p>}
+          <button type="button" onClick={publish} disabled={posting} className="btn-gold flex w-full items-center justify-center gap-2 disabled:opacity-50">{posting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Publish</button>
         </div>
       </div>
+    );
+  }
 
-      {error && <p className="text-sm text-red-400">{error}</p>}
-
-      <div className="card p-6">
-        {!hasMedia ? (
-          <>
-            <div className="flex aspect-video items-center justify-center overflow-hidden rounded-xl bg-ink-900">
-              <video ref={videoRef} className="h-full w-full object-cover" playsInline muted />
-              {!stream && <CameraIcon className="h-12 w-12 text-gold-500/30" />}
-            </div>
-            <div className="mt-4 flex flex-wrap gap-2">
-              {!stream ? (
-                <button type="button" onClick={startCamera} className="btn-gold flex items-center gap-2">
-                  <CameraIcon className="h-4 w-4" /> Start Camera
-                </button>
-              ) : (
-                <>
-                  <button type="button" onClick={takePhoto} className="btn-gold flex items-center gap-2">
-                    <Aperture className="h-4 w-4" /> Take Photo
-                  </button>
-                  <button type="button" onClick={stopCamera} className="btn-ghost">Stop</button>
-                </>
-              )}
-              <button type="button" onClick={() => fileInputRef.current?.click()} className="btn-ghost flex items-center gap-2">
-                <Upload className="h-4 w-4" /> Upload Video
-              </button>
-              <input ref={fileInputRef} type="file" accept="video/*" className="hidden" onChange={chooseVideo} />
-            </div>
-            <p className="mt-3 text-xs text-ink-500">Videos up to 100 MB are supported.</p>
-          </>
-        ) : (
-          <>
-            <div className="relative overflow-hidden rounded-xl bg-ink-900">
-              {videoFile && videoPreview ? (
-                <video src={videoPreview} controls playsInline className="max-h-[28rem] w-full object-contain" />
-              ) : (
-                <img src={photo ?? ''} alt="Captured" className="w-full" />
-              )}
-              <button type="button" onClick={clearMedia} className="absolute right-2 top-2 rounded-lg bg-black/60 p-2 hover:bg-black/80">
-                <X className="h-4 w-4 text-white" />
-              </button>
-            </div>
-            <div className="mt-4 space-y-3">
-              <textarea
-                className="input-field resize-none"
-                rows={2}
-                placeholder="Add a caption..."
-                value={caption}
-                onChange={(event) => setCaption(event.target.value)}
-              />
-              <p className="text-xs text-ink-400">Where should this go?</p>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setDestination('bloody')}
-                  className={`flex flex-1 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm transition-colors ${destination === 'bloody' ? 'border-gold-500 bg-gold-500/10 text-gold-300' : 'border-ink-600 text-ink-300 hover:border-ink-500'}`}
-                >
-                  <VideoIcon className="h-4 w-4" /> Post to Bloody
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDestination('story')}
-                  className={`flex flex-1 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm transition-colors ${destination === 'story' ? 'border-gold-500 bg-gold-500/10 text-gold-300' : 'border-ink-600 text-ink-300 hover:border-ink-500'}`}
-                >
-                  <Aperture className="h-4 w-4" /> Post to Story
-                </button>
-              </div>
-              {destination === 'story' && <p className="text-xs text-ink-400">Who can see this?</p>}
-              {destination === 'story' && <>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setAudience('friends')}
-                    className={`flex flex-1 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm transition-colors ${audience === 'friends' ? 'border-gold-500 bg-gold-500/10 text-gold-300' : 'border-ink-600 text-ink-300 hover:border-ink-500'}`}
-                  >
-                    <Users className="h-4 w-4" /> Friends only
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAudience('public')}
-                    className={`flex flex-1 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm transition-colors ${audience === 'public' ? 'border-gold-500 bg-gold-500/10 text-gold-300' : 'border-ink-600 text-ink-300 hover:border-ink-500'}`}
-                  >
-                    <Globe className="h-4 w-4" /> Public
-                  </button>
-                </div>
-                <p className="text-[11px] text-ink-500">Only friends can see it — or flip it to Public for everyone.</p>
-              </>}
-              <button type="button" onClick={share} disabled={posting} className="btn-gold flex items-center gap-2 disabled:opacity-50">
-                {posting ? <Loader2 className="h-4 w-4 animate-spin" /> : videoFile ? <VideoIcon className="h-4 w-4" /> : <Send className="h-4 w-4" />}
-                Publish
-              </button>
-            </div>
-          </>
-        )}
-        <canvas ref={canvasRef} className="hidden" />
+  return (
+    <div className="mx-auto max-w-xl pb-20 lg:pb-0">
+      <div className="mb-4 flex items-center justify-between"><div><p className="text-xs uppercase tracking-[0.2em] text-gold-500/70">BLOODLINE CAMERA</p><h1 className="text-2xl font-serif font-bold text-gold-300">Create something alive</h1></div><button type="button" onClick={() => mediaInputRef.current?.click()} className="rounded-full border border-gold-500/25 p-3 text-gold-300 hover:bg-gold-500/10" aria-label="Open gallery"><ImagePlus className="h-5 w-5" /></button></div>
+      {error && <p className="mb-3 text-sm text-red-400">{error}</p>}
+      <div className="relative mx-auto aspect-[9/16] max-h-[72vh] overflow-hidden rounded-[2rem] border border-gold-500/20 bg-black shadow-2xl">
+        <video ref={videoRef} className="h-full w-full object-cover" playsInline muted />
+        {!stream && <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-ink-800 via-ink-900 to-black"><CameraIcon className="h-14 w-14 text-gold-400/40" /><p className="mt-3 text-sm text-ink-400">Camera ready when you are</p></div>}
+        <div className="absolute inset-x-0 top-0 flex items-center justify-between p-4"><button type="button" onClick={() => setError('')} className="rounded-full bg-black/35 p-2 text-white"><X className="h-5 w-5" /></button><div className="flex gap-2"><button type="button" className="rounded-full bg-black/35 p-2 text-white"><Zap className="h-5 w-5" /></button><button type="button" className="rounded-full bg-black/35 p-2 text-white"><FlipHorizontal className="h-5 w-5" /></button></div></div>
+        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent px-5 pb-5 pt-20"><div className="mb-5 flex justify-center gap-5 text-xs font-semibold uppercase tracking-[0.18em]"><button type="button" onClick={() => setMode('video')} className={mode === 'video' ? 'text-gold-300' : 'text-white/55'}>Video</button><button type="button" onClick={() => setMode('photo')} className={mode === 'photo' ? 'text-gold-300' : 'text-white/55'}>Photo</button></div><div className="flex items-center justify-between"><button type="button" onClick={() => mediaInputRef.current?.click()} className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/10 text-white"><ImagePlus className="h-5 w-5" /></button><button type="button" onClick={() => { if (!stream) void startCamera(); else if (mode === 'photo') takePhoto(); else if (recording) stopRecording(); else startRecording(); }} className={`flex h-20 w-20 items-center justify-center rounded-full border-4 ${recording ? 'border-red-400 bg-red-500/25' : 'border-white bg-white/15'}`}>{recording ? <CircleStop className="h-9 w-9 text-red-300" /> : mode === 'video' ? <VideoIcon className="h-7 w-7 text-white" /> : <span className="h-14 w-14 rounded-full bg-white" />}</button><button type="button" onClick={stopCamera} className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/10 text-white"><CameraIcon className="h-5 w-5" /></button></div><p className="mt-4 text-center text-xs text-white/55">{recording ? 'Tap the red button to finish recording' : stream ? (mode === 'video' ? 'Tap to record a Bloody' : 'Tap to capture a photo') : 'Tap the shutter to start your camera'}</p></div>
       </div>
+      <input ref={mediaInputRef} type="file" accept="image/*,video/*" className="hidden" onChange={chooseMedia} />
+      <canvas ref={canvasRef} className="hidden" />
     </div>
   );
 }
