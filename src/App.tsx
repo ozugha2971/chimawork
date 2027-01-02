@@ -48,7 +48,7 @@ function AppContent() {
   return (
     <ThemeProvider>
       <PresenceProvider>
-        <Layout current={page} onNavigate={setPage} hideMobileDock={(page === "messaging" && mobileMessageDetail) || page === "camera">
+        <Layout current={page} onNavigate={setPage} hideMobileDock={(page === "messaging" && mobileMessageDetail) || page === "camera"}>
           {page === "dashboard" && <Dashboard />}
           {page === "bloody" && <Bloody onCreate={() => setPage("camera")} />}
           {page === "messaging" && <Messaging onDetailChange={setMobileMessageDetail} />}
