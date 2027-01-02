@@ -11,7 +11,7 @@ type Destination = 'story' | 'bloody';
 type MediaKind = 'image' | 'video';
 type CameraMode = 'photo' | 'video';
 
-export default function Camera({ onPublished }: { onPublished?: (page: PageId) => void }) {
+export default function Camera({ onPublished, onClose }: { onPublished?: (page: PageId) => void; onClose?: () => void }) {
   const { profile } = useAuth();
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -157,7 +157,7 @@ export default function Camera({ onPublished }: { onPublished?: (page: PageId) =
         media_type: mediaKind,
         visibility: destination === 'bloody' ? 'public' : audience,
         destination,
-        expires_at: destination === 'story' ? new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() : null,
+        expires_at: destination === 'story' ? new Date(Date.now() + 36 * 60 * 60 * 1000).toISOString() : null,
       });
       if (postError) {
         await supabase.storage.from('posts').remove([uploadedPath]);
@@ -178,9 +178,9 @@ export default function Camera({ onPublished }: { onPublished?: (page: PageId) =
 
   if (hasMedia) {
     return (
-      <div className="mx-auto max-w-xl space-y-4 pb-20 lg:pb-0">
+      <div className="fixed inset-0 z-50 flex min-h-screen flex-col overflow-y-auto bg-black p-4">
         <div className="flex items-center gap-3"><button type="button" onClick={clearMedia} className="rounded-lg p-2 text-ink-300 hover:bg-ink-700"><ChevronLeft className="h-5 w-5" /></button><div><h1 className="text-2xl font-serif font-bold text-gold-300">Edit your capture</h1><p className="text-sm text-ink-400">Add a caption, then choose where it belongs.</p></div></div>
-        <div className="relative mx-auto aspect-[9/16] max-h-[62vh] overflow-hidden rounded-[2rem] border border-gold-500/20 bg-black shadow-2xl">
+        <div className="relative flex min-h-0 flex-1 overflow-hidden rounded-[2rem] border border-gold-500/20 bg-black shadow-2xl">
           {mediaKind === 'video' ? <video src={mediaPreview ?? ''} controls playsInline autoPlay className="h-full w-full object-cover" /> : <img src={mediaPreview ?? ''} alt="Capture preview" className="h-full w-full object-cover" />}
           <button type="button" onClick={clearMedia} className="absolute right-3 top-3 rounded-full bg-black/60 p-2 text-white hover:bg-black/80"><Trash2 className="h-4 w-4" /></button>
         </div>
@@ -196,13 +196,13 @@ export default function Camera({ onPublished }: { onPublished?: (page: PageId) =
   }
 
   return (
-    <div className="mx-auto max-w-xl pb-20 lg:pb-0">
+    <div className="fixed inset-0 z-50 flex min-h-screen flex-col overflow-hidden bg-black p-4">
       <div className="mb-4 flex items-center justify-between"><div><p className="text-xs uppercase tracking-[0.2em] text-gold-500/70">BLOODLINE CAMERA</p><h1 className="text-2xl font-serif font-bold text-gold-300">Create something alive</h1></div><button type="button" onClick={() => mediaInputRef.current?.click()} className="rounded-full border border-gold-500/25 p-3 text-gold-300 hover:bg-gold-500/10" aria-label="Open gallery"><ImagePlus className="h-5 w-5" /></button></div>
       {error && <p className="mb-3 text-sm text-red-400">{error}</p>}
-      <div className="relative mx-auto aspect-[9/16] max-h-[72vh] overflow-hidden rounded-[2rem] border border-gold-500/20 bg-black shadow-2xl">
+      <div className="relative flex min-h-0 flex-1 overflow-hidden rounded-[2rem] border border-gold-500/20 bg-black shadow-2xl">
         <video ref={videoRef} className="h-full w-full object-cover" playsInline muted />
         {!stream && <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-ink-800 via-ink-900 to-black"><CameraIcon className="h-14 w-14 text-gold-400/40" /><p className="mt-3 text-sm text-ink-400">Camera ready when you are</p></div>}
-        <div className="absolute inset-x-0 top-0 flex items-center justify-between p-4"><button type="button" onClick={() => setError('')} className="rounded-full bg-black/35 p-2 text-white"><X className="h-5 w-5" /></button><div className="flex gap-2"><button type="button" className="rounded-full bg-black/35 p-2 text-white"><Zap className="h-5 w-5" /></button><button type="button" className="rounded-full bg-black/35 p-2 text-white"><FlipHorizontal className="h-5 w-5" /></button></div></div>
+        <div className="absolute inset-x-0 top-0 flex items-center justify-between p-4"><button type="button" onClick={() => onClose?.()} className="rounded-full bg-black/35 p-2 text-white"><X className="h-5 w-5" /></button><div className="flex gap-2"><button type="button" className="rounded-full bg-black/35 p-2 text-white"><Zap className="h-5 w-5" /></button><button type="button" className="rounded-full bg-black/35 p-2 text-white"><FlipHorizontal className="h-5 w-5" /></button></div></div>
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent px-5 pb-5 pt-20"><div className="mb-5 flex justify-center gap-5 text-xs font-semibold uppercase tracking-[0.18em]"><button type="button" onClick={() => setMode('video')} className={mode === 'video' ? 'text-gold-300' : 'text-white/55'}>Video</button><button type="button" onClick={() => setMode('photo')} className={mode === 'photo' ? 'text-gold-300' : 'text-white/55'}>Photo</button></div><div className="flex items-center justify-between"><button type="button" onClick={() => mediaInputRef.current?.click()} className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/10 text-white"><ImagePlus className="h-5 w-5" /></button><button type="button" onClick={() => { if (!stream) void startCamera(); else if (mode === 'photo') takePhoto(); else if (recording) stopRecording(); else startRecording(); }} className={`flex h-20 w-20 items-center justify-center rounded-full border-4 ${recording ? 'border-red-400 bg-red-500/25' : 'border-white bg-white/15'}`}>{recording ? <CircleStop className="h-9 w-9 text-red-300" /> : mode === 'video' ? <VideoIcon className="h-7 w-7 text-white" /> : <span className="h-14 w-14 rounded-full bg-white" />}</button><button type="button" onClick={stopCamera} className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/10 text-white"><CameraIcon className="h-5 w-5" /></button></div><p className="mt-4 text-center text-xs text-white/55">{recording ? 'Tap the red button to finish recording' : stream ? (mode === 'video' ? 'Tap to record a Bloody' : 'Tap to capture a photo') : 'Tap the shutter to start your camera'}</p></div>
       </div>
       <input ref={mediaInputRef} type="file" accept="image/*,video/*" className="hidden" onChange={chooseMedia} />

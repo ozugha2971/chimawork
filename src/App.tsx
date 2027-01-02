@@ -48,7 +48,7 @@ function AppContent() {
   return (
     <ThemeProvider>
       <PresenceProvider>
-        <Layout current={page} onNavigate={setPage} hideMobileDock={page === "messaging" && mobileMessageDetail}>
+        <Layout current={page} onNavigate={setPage} hideMobileDock={(page === "messaging" && mobileMessageDetail) || page === "camera">
           {page === "dashboard" && <Dashboard />}
           {page === "bloody" && <Bloody onCreate={() => setPage("camera")} />}
           {page === "messaging" && <Messaging onDetailChange={setMobileMessageDetail} />}
@@ -57,7 +57,7 @@ function AppContent() {
           {page === "groups" && <Groups />}
           {page === "admin" && <Admin />}
           {page === "assistant" && <Assistant />}
-          {page === "camera" && <Camera onPublished={(destination) => setPage(destination)} />}
+          {page === "camera" && <Camera onPublished={(destination) => setPage(destination)} onClose={() => setPage("bloody")} />}
           {page === "events" && <Events />}
           {page === "leaderboard" && <Leaderboard />}
           {page === "analytics" && <Analytics />}
