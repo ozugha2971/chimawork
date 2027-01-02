@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Clock3, Loader2, MessageSquare, Search, Sparkles, UserPlus, Users as UsersIcon } from 'lucide-react';
+import { Check, Loader2, MessageSquare, Search, Sparkles, UserPlus, Users as UsersIcon } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { usePresence } from '../lib/usePresence';
@@ -55,14 +55,6 @@ export default function Users({ onNavigate }: UsersProps) {
 
   const getRequest = (userId: string) => friendRequests.find((request) => request.sender_id === userId || request.receiver_id === userId);
   const mutualFriends = useMemo(() => members.filter((member) => getRequest(member.id)?.status === 'accepted'), [members, friendRequests]);
-  const incomingRequests = useMemo(() => members.filter((member) => {
-    const request = getRequest(member.id);
-    return request?.status === 'pending' && request.receiver_id === profile?.id;
-  }), [members, friendRequests, profile?.id]);
-  const outgoingRequests = useMemo(() => members.filter((member) => {
-    const request = getRequest(member.id);
-    return request?.status === 'pending' && request.sender_id === profile?.id;
-  }), [members, friendRequests, profile?.id]);
   const discoveredFriends = useMemo(() => members.filter((member) => !getRequest(member.id)), [members, friendRequests]);
 
   const runSearch = async () => {
@@ -100,22 +92,11 @@ export default function Users({ onNavigate }: UsersProps) {
     setBusyUserId(null);
   };
 
-  const acceptRequest = async (userId: string) => {
-    const request = getRequest(userId);
-    if (!request) return;
-    setBusyUserId(userId);
-    const { error: updateError } = await supabase.from('friend_requests').update({ status: 'accepted' }).eq('id', request.id);
-    if (updateError) setError('Could not accept the request right now.');
-    else setFriendRequests((current) => current.map((item) => item.id === request.id ? { ...item, status: 'accepted' } : item));
-    setBusyUserId(null);
-  };
-
   const renderAction = (member: Member) => {
     const request = getRequest(member.id);
     if (busyUserId === member.id) return <button disabled className="btn-ghost mt-3 flex w-full items-center justify-center gap-2 opacity-60"><Loader2 className="h-4 w-4 animate-spin" /> Updating</button>;
     if (request?.status === 'accepted') return <button onClick={() => onNavigate?.('messaging')} className="btn-ghost mt-3 flex w-full items-center justify-center gap-2"><MessageSquare className="h-4 w-4" /> Message</button>;
-    if (request?.status === 'pending' && request.receiver_id === profile?.id) return <button onClick={() => acceptRequest(member.id)} className="btn-gold mt-3 flex w-full items-center justify-center gap-2"><Check className="h-4 w-4" /> Accept friend</button>;
-    if (request?.status === 'pending') return <button disabled className="btn-ghost mt-3 flex w-full items-center justify-center gap-2 text-ink-400"><Clock3 className="h-4 w-4" /> Request sent</button>;
+    if (request?.status === 'pending') return null;
     return <button onClick={() => sendRequest(member.id)} className="btn-gold mt-3 flex w-full items-center justify-center gap-2"><UserPlus className="h-4 w-4" /> Add friend</button>;
   };
 
@@ -134,7 +115,10 @@ export default function Users({ onNavigate }: UsersProps) {
     </div>
   );
 
-  const visibleSearch = submittedSearch ? members : [];
+  const visibleSearch = submittedSearch ? members.filter((member) => {
+    const request = getRequest(member.id);
+    return !request || request.status === 'accepted';
+  }) : [];
 
   return (
     <div className="space-y-8 pb-20 lg:pb-0">
@@ -151,7 +135,6 @@ export default function Users({ onNavigate }: UsersProps) {
 
       {submittedSearch && <section><SectionTitle icon={<Search className="h-4 w-4" />} title={`Results for “${submittedSearch}”`} /><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{visibleSearch.length ? visibleSearch.map(renderMember) : <EmptyState text="No people found for that search." />}</div></section>}
       <section><SectionTitle icon={<Check className="h-4 w-4" />} title="Your friends" /><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{mutualFriends.length ? mutualFriends.map(renderMember) : <EmptyState text="Friends who accept each other will appear here." />}</div></section>
-      <section><SectionTitle icon={<Clock3 className="h-4 w-4" />} title="Friend requests" /><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{incomingRequests.length ? incomingRequests.map(renderMember) : outgoingRequests.length ? outgoingRequests.map(renderMember) : <EmptyState text="No pending friend requests." />}</div></section>
       <section><SectionTitle icon={<Sparkles className="h-4 w-4" />} title="Find friends" /><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{loading ? <div className="col-span-full flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-gold-400" /></div> : discoveredFriends.slice(0, 9).map(renderMember)}</div></section>
     </div>
   );

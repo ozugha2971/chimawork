@@ -177,22 +177,43 @@ export default function Messaging({ onDetailChange }: { onDetailChange?: (open: 
         ...row,
         sender: Array.isArray(row.sender) ? row.sender[0] ?? null : row.sender,
       })) as Message[]));
+  }, [activeId, onDetailChange]);
 
+  useEffect(() => {
+    if (!profile) return;
+    let mounted = true;
     const channel = supabase
-      .channel(`messages-${activeId}`)
+      .channel(`messages-inbox-${profile.id}`)
       .on('postgres_changes', {
         event: 'INSERT',
         schema: 'public',
         table: 'messages',
-        filter: `conversation_id=eq.${activeId}`,
       }, (payload) => {
-        const message = payload.new as Message;
+        const row = payload.new as { id: string; conversation_id: string; sender_id: string; content: string | null; created_at: string };
+        let knownConversation = false;
+        setConversations((current) => {
+          const conversation = current.find((item) => item.id === row.conversation_id);
+          if (!conversation) return current;
+          knownConversation = true;
+          return [conversation, ...current.filter((item) => item.id !== row.conversation_id)];
+        });
+        if (!knownConversation) {
+          void loadConversations();
+        }
+        if (row.conversation_id !== activeId) return;
+        const message: Message = { ...row, sender: null };
         setMessages((current) => current.some((item) => item.id === message.id) ? current : [...current, message]);
+        void supabase.from('profiles').select('full_name, avatar_url').eq('id', row.sender_id).maybeSingle().then(({ data }) => {
+          if (!mounted || !data) return;
+          setMessages((current) => current.map((item) => item.id === row.id ? { ...item, sender: data } : item));
+        });
       })
       .subscribe();
-
-    return () => { supabase.removeChannel(channel); };
-  }, [activeId, onDetailChange]);
+    return () => {
+      mounted = false;
+      supabase.removeChannel(channel);
+    };
+  }, [profile?.id, activeId]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -272,7 +293,7 @@ export default function Messaging({ onDetailChange }: { onDetailChange?: (open: 
         <div className="flex items-center gap-3">
           <MessageSquare className="w-7 h-7 text-gold-400" />
           <div>
-            <h1 className="text-3xl font-serif font-bold text-gold-300 embossed-text">Messaging</h1>
+            <h1 className="text-3xl font-serif font-bold text-gold-300 embossed-text">Chat</h1>
             <p className="text-sm text-ink-400 mt-1">Chat and call after a connection is accepted.</p>
           </div>
         </div>
@@ -379,9 +400,9 @@ export default function Messaging({ onDetailChange }: { onDetailChange?: (open: 
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setShowNew(false)}>
           <div className="card p-5 w-full max-w-md max-h-[70vh] overflow-y-auto" onClick={(event) => event.stopPropagation()}>
             <h2 className="text-lg font-serif font-bold text-gold-300 mb-1">Your connections</h2>
-            <p className="text-xs text-ink-400 mb-4">Only accepted contacts and your pending requests appear here.</p>
+            <p className="text-xs text-ink-400 mb-4">Only accepted contacts appear here.</p>
             {loadingUsers ? <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 text-gold-400 animate-spin" /></div> : availableUsers.length === 0 ? (
-              <p className="text-sm text-ink-400 text-center py-8">No connections available yet. Search Members to add someone.</p>
+              <p className="text-sm text-ink-400 text-center py-8">No connections available yet. Add someone from Friends first.</p>
             ) : availableUsers.map((user) => {
               const request = connections.find((item) => item.sender_id === user.id || item.receiver_id === user.id);
               return (

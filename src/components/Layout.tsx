@@ -22,7 +22,7 @@ const NAV_SECTIONS: { label: string; items: { id: PageId; label: string; icon: t
     label: 'Main',
     items: [
       { id: 'bloody', label: 'Bloody', icon: Flame },
-      { id: 'messaging', label: 'Messaging', icon: MessageSquare },
+      { id: 'messaging', label: 'Chat', icon: MessageSquare },
       { id: 'voicerooms', label: 'Voice Rooms', icon: Radio },
       { id: 'posts', label: 'Story', icon: PlayCircle },
       { id: 'camera', label: 'Camera', icon: Camera },
@@ -199,7 +199,7 @@ export default function Layout({
           <MobileDockButton active={current === 'camera'} label="Camera" onClick={() => onNavigate('camera')}><Camera className="h-5 w-5" /></MobileDockButton>
           <MobileDockButton active={current === 'posts'} label="Story" onClick={() => onNavigate('posts')}><PlayCircle className="h-5 w-5" /></MobileDockButton>
           <MobileDockButton active={current === 'bloody'} label="Bloody" onClick={() => onNavigate('bloody')}><Flame className="h-5 w-5" /></MobileDockButton>
-          <MobileDockButton active={current === 'messaging'} label="Messages" onClick={() => onNavigate('messaging')}><MessageSquare className="h-5 w-5" /></MobileDockButton>
+          <MobileDockButton active={current === 'messaging'} label="Chat" onClick={() => onNavigate('messaging')}><MessageSquare className="h-5 w-5" /></MobileDockButton>
           <MobileDockButton active={current === 'settings'} label="Profile" onClick={() => onNavigate('settings')}><UserCircle className="h-5 w-5" /></MobileDockButton>
         </nav>
       )}
